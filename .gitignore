@@ -1,0 +1,7 @@
+node_modules/
+.env
+database.json
+public/uploads/
+.gemini/
+*.log
+.DS_Store

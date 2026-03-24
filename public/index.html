@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriDashboard Light Theme</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Top Navigation / Menu -->
+    <nav class="top-nav">
+        <div class="nav-left">
+            <h2 class="brand-logo">Agri<span>Dashboard</span></h2>
+            <ul class="nav-links">
+                <li class="active" onclick="switchTab('dashboard', this)">Monitoring Sensor</li>
+                <li onclick="switchTab('jurnal', this)">Jurnal Pertanian</li>
+            </ul>
+        </div>
+        <div class="nav-right">
+            <div class="status-indicator">
+                <span class="dot" id="socket-dot"></span>
+                <span id="socket-status">Menghubungkan...</span>
+            </div>
+            <select id="timeRange" class="time-select" onchange="loadHistoricalData()">
+                <option value="1h">1 Jam Terakhir</option>
+                <option value="3h">3 Jam Terakhir</option>
+                <option value="24h">24 Jam (1 Hari)</option>
+                <option value="3d">3 Hari Terakhir</option>
+                <option value="7d">1 Minggu Terakhir</option>
+            </select>
+        </div>
+    </nav>
+
+    <!-- Hero Image Area (Landscape) -->
+    <header class="hero-image">
+        <div class="hero-overlay"></div>
+    </header>
+
+    <!-- Main Content Layout -->
+    <div class="main-content">
+        
+        <!-- SECTION 1: DASHBOARD SENSOR -->
+        <div id="dashboard-section" class="tab-content active">
+           
+            <div class="top-cards">
+                <!-- Orange Accent Card for Temperature -->
+                <div class="card orange-card">
+                    <div class="card-header">SUHU UDARA</div>
+                    <div class="card-value" id="temp-value">-- °C</div>
+                    <div class="card-sub" id="latest-log">Status: Menunggu Alat...</div>
+                </div>
+
+                <!-- White Card for Humidity -->
+                <div class="card white-card">
+                    <div class="card-header">KELEMBAPAN AKTUAL</div>
+                    <div class="circles-row">
+                        <div class="circle-badge blue-badge">
+                            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 21a6 6 0 006-6c0-3.3-6-10-6-10S6 11.7 6 15a6 6 0 006 6z"></path></svg>
+                        </div>
+                        <div class="card-value" id="hum-value">-- %</div>
+                    </div>
+                </div>
+
+                <!-- White Card for Light -->
+                <div class="card white-card">
+                    <div class="card-header">INTENSITAS CAHAYA</div>
+                    <div class="circles-row">
+                        <div class="circle-badge yellow-badge">
+                            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        </div>
+                        <div class="card-value" id="light-value">-- lx</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-layout">
+                <!-- Gauge / Semi Circle left side -->
+                <div class="card white-card side-chart">
+                    <div class="card-header">INDEKS PANAS (GAUGE)</div>
+                    <div class="gauge-container">
+                        <canvas id="gaugeChart"></canvas>
+                        <div class="gauge-label" id="gauge-label">--</div>
+                    </div>
+                </div>
+
+                <!-- Main Line Chart Center (Combined 3 lines) -->
+                <div class="card white-card main-chart">
+                    <div class="card-header">GRAFIK HISTORIS GABUNGAN</div>
+                    <div class="line-container">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: JURNAL PERTANIAN -->
+        <div id="jurnal-section" class="tab-content" style="display: none;">
+            <div class="jurnal-layout">
+                <!-- Form Tulis Jurnal -->
+                <form id="postForm" class="jurnal-form">
+                    <h3>Bagikan Update Kebun</h3>
+                    <textarea id="postDesc" placeholder="Ketik aktivitas pertanian Anda hari ini..." required></textarea>
+                    
+                    <label class="custom-file-upload">
+                        <input type="file" id="postImage" accept="image/*" />
+                        📷 Unggah Foto Area
+                    </label>
+                    
+                    <button type="submit" class="btn" id="submitBtn">Kirim Publikasi</button>
+                </form>
+
+                <!-- Feed Jurnal (List) -->
+                <div class="feed" id="feedContainer">
+                    <div class="empty-msg">Memuat jurnal...</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

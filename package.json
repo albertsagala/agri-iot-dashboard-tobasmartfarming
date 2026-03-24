@@ -1,0 +1,26 @@
+{
+  "name": "mqtt-dashboard",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1015.0",
+    "@aws-sdk/client-timestream-query": "^3.1015.0",
+    "@aws-sdk/client-timestream-write": "^3.1015.0",
+    "@aws-sdk/lib-dynamodb": "^3.1015.0",
+    "aedes": "^1.0.1",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "mqtt": "^5.15.0",
+    "multer": "^2.1.1",
+    "socket.io": "^4.8.3"
+  }
+}
