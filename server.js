@@ -111,7 +111,8 @@ app.get('/api/sensors', async (req, res) => {
         }));
         
         const mappedData = result.Items.map(item => ({
-            timestamp: item.isoDate, temp: item.temperature, hum: item.humidity, light: item.light
+            timestamp: item.isoDate, temp: item.temperature, hum: item.humidity, light: item.light,
+            pompa: item.pompa || 0, lampu: item.lampu || 0
         }));
         res.json(mappedData);
     } catch (err) {
@@ -124,6 +125,7 @@ app.get('/api/sensors', async (req, res) => {
 // MQTT & AWS WRITE CRONJOB
 // ======================================
 let latestTemp = null, latestHum = null, latestLight = null, latestDeviceStatus = 'Menunggu Alat...';
+let latestPompa = 0, latestLampu = 0;
 
 setInterval(async () => {
     if (latestTemp !== null && latestHum !== null && latestLight !== null && docClient) {
@@ -136,6 +138,8 @@ setInterval(async () => {
                     temperature: latestTemp,
                     humidity: latestHum,
                     light: latestLight,
+                    pompa: latestPompa,
+                    lampu: latestLampu,
                     isoDate: new Date().toISOString()
                 }
             }));
@@ -204,6 +208,8 @@ io.on('connection', (socket) => {
         const topic = PREFIX + 'control/' + data.device;
         mqttClient.publish(topic, payload);
         console.log(`[ACTION] Mengirim Kendali MQTT -> Topik: ${topic} : Payload: ${payload}`);
+        if (data.device === 'pompa') latestPompa = data.state ? 1 : 0;
+        if (data.device === 'lampu') latestLampu = data.state ? 1 : 0;
         // Kirim konfirmasi balik ke UI semua client
         io.emit('device_state_update', { device: data.device, state: data.state });
     });

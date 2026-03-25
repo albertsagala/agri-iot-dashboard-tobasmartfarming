@@ -33,6 +33,29 @@ const tempChart = buildChart('tempChart', 'Suhu Udara (°C)', '#ea580c', 'rgba(2
 const humChart  = buildChart('humChart', 'Kelembapan (%)', '#3b82f6', 'rgba(59, 130, 246, 0.1)');
 const lightChart = buildChart('lightChart', 'Intensitas Cahaya (lx)', '#facc15', 'rgba(250, 204, 21, 0.1)');
 
+function buildStepChart(ctxId, label, color, bgColor) {
+    const ctx = document.getElementById(ctxId).getContext('2d');
+    return new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{ label, data: [], borderColor: color, backgroundColor: bgColor, borderWidth: 3, pointRadius: 0, fill: true, stepped: true }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { color: '#453a33', font: { weight: '600' } } } },
+            scales: {
+                x: { ticks: { color: '#8a7d74', maxTicksLimit: 10 }, grid: { display: false } },
+                y: { min: -0.1, max: 1.1, ticks: { color: '#8a7d74', stepSize: 1, callback: function(v) { return v === 1 ? 'ON' : 'OFF'; } }, grid: { color: 'rgba(0,0,0,0.05)' } }
+            },
+            animation: false
+        }
+    });
+}
+
+const pompaChart = buildStepChart('pompaChart', 'Status Pompa Irigasi', '#10b981', 'rgba(16, 185, 129, 0.1)');
+const lampuChart = buildStepChart('lampuChart', 'Status Lampu Pemanas', '#ec4899', 'rgba(236, 72, 153, 0.1)');
+
 // UTILS
 function updateMetric(elementId, value, postfix) {
     const el = document.getElementById(elementId);
@@ -55,15 +78,26 @@ async function loadHistoricalData() {
         tempChart.data.labels = []; tempChart.data.datasets[0].data = [];
         humChart.data.labels = []; humChart.data.datasets[0].data = [];
         lightChart.data.labels = []; lightChart.data.datasets[0].data = [];
+        pompaChart.data.labels = []; pompaChart.data.datasets[0].data = [];
+        lampuChart.data.labels = []; lampuChart.data.datasets[0].data = [];
 
         data.forEach(row => {
             const timeLabel = formatDateLabel(row.timestamp);
             tempChart.data.labels.push(timeLabel); tempChart.data.datasets[0].data.push(row.temp);
             humChart.data.labels.push(timeLabel); humChart.data.datasets[0].data.push(row.hum);
             lightChart.data.labels.push(timeLabel); lightChart.data.datasets[0].data.push(row.light);
+            pompaChart.data.labels.push(timeLabel); pompaChart.data.datasets[0].data.push(row.pompa);
+            lampuChart.data.labels.push(timeLabel); lampuChart.data.datasets[0].data.push(row.lampu);
         });
 
-        tempChart.update(); humChart.update(); lightChart.update();
+        if (data.length > 0) {
+            const lr = data[data.length - 1];
+            lastPompa = lr.pompa; lastLampu = lr.lampu;
+            if(document.getElementById('relayPompa')) document.getElementById('relayPompa').checked = (lastPompa === 1);
+            if(document.getElementById('relayLampu')) document.getElementById('relayLampu').checked = (lastLampu === 1);
+        }
+
+        tempChart.update(); humChart.update(); lightChart.update(); pompaChart.update(); lampuChart.update();
     } catch(err) {
         console.error("Gagal mengambil histori DynamoDB:", err);
     }
@@ -140,7 +174,7 @@ async function loadWeatherForecast() {
 
 
 // ==== REALTIME SOCKET ====
-let lastTemp = null, lastHum = null, lastLight = null;
+let lastTemp = null, lastHum = null, lastLight = null, lastPompa = 0, lastLampu = 0;
 
 socket.on('connect', () => { socketDot.classList.add('connected'); socketStatus.innerText = 'Tersambung'; });
 socket.on('disconnect', () => { socketDot.classList.remove('connected'); socketStatus.innerText = 'Terputus'; });
@@ -186,13 +220,17 @@ socket.on('mqtt_data', (data) => {
             tempChart.data.labels.push(timeLabel); tempChart.data.datasets[0].data.push(lastTemp);
             humChart.data.labels.push(timeLabel); humChart.data.datasets[0].data.push(lastHum);
             lightChart.data.labels.push(timeLabel); lightChart.data.datasets[0].data.push(lastLight);
+            pompaChart.data.labels.push(timeLabel); pompaChart.data.datasets[0].data.push(lastPompa);
+            lampuChart.data.labels.push(timeLabel); lampuChart.data.datasets[0].data.push(lastLampu);
 
              if (labels.length > 100 && timeRangeSelect.value === '1h') {
                  tempChart.data.labels.shift(); tempChart.data.datasets[0].data.shift();
                  humChart.data.labels.shift(); humChart.data.datasets[0].data.shift();
                  lightChart.data.labels.shift(); lightChart.data.datasets[0].data.shift();
+                 pompaChart.data.labels.shift(); pompaChart.data.datasets[0].data.shift();
+                 lampuChart.data.labels.shift(); lampuChart.data.datasets[0].data.shift();
              }
-            tempChart.update(); humChart.update(); lightChart.update();
+            tempChart.update(); humChart.update(); lightChart.update(); pompaChart.update(); lampuChart.update();
         }
     }
 });
@@ -361,9 +399,11 @@ function toggleDevice(device, isChecked) {
 socket.on('device_state_update', (data) => {
     if(data.device === 'pompa' && document.getElementById('relayPompa')) {
         document.getElementById('relayPompa').checked = data.state;
+        lastPompa = data.state ? 1 : 0;
     }
     if(data.device === 'lampu' && document.getElementById('relayLampu')) {
         document.getElementById('relayLampu').checked = data.state;
+        lastLampu = data.state ? 1 : 0;
     }
 });
 
