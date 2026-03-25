@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AgriDashboard Light Theme</title>
+    <title>Sistem Smart Farming Toba</title>
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Chart.js -->
@@ -15,26 +15,33 @@
     <!-- Top Navigation / Menu -->
     <nav class="top-nav">
         <div class="nav-left">
-            <h2 class="brand-logo">Agri<span>Dashboard</span></h2>
+            <h2 class="brand-logo">Toba<span>SmartFarming</span></h2>
             <ul class="nav-links">
                 <li class="active" onclick="switchTab('dashboard', this)">Monitoring Sensor</li>
-                <li onclick="switchTab('jurnal', this)">Jurnal Pertanian</li>
+                <li onclick="switchTab('aktivitas', this)">Aktivitas</li>
+                <li onclick="switchTab('komoditas', this)">Ulasan Komoditas</li>
+                <li onclick="switchTab('harga', this)">Harga Pasar (Sumut)</li>
             </ul>
         </div>
         <div class="nav-right">
+            <!-- Sapaan Dinamis Ala MSN -->
+            <div id="greeting-box" style="margin-right: 20px; text-align: right; line-height: 1.2;">
+                <div id="greeting-msg" style="font-weight: 800; color: var(--text-dark); font-size: 16px;">Selamat Datang!</div>
+                <div id="greeting-time" style="font-weight: 600; color: var(--orange-primary); font-size: 13px;">--:-- WIB</div>
+            </div>
+            
             <div class="status-indicator">
                 <span class="dot" id="socket-dot"></span>
                 <span id="socket-status">Menghubungkan...</span>
             </div>
-            <select id="timeRange" class="time-select" onchange="loadHistoricalData()">
-                <option value="1h">1 Jam Terakhir</option>
-                <option value="3h">3 Jam Terakhir</option>
-                <option value="24h">24 Jam (1 Hari)</option>
-                <option value="3d">3 Hari Terakhir</option>
-                <option value="7d">1 Minggu Terakhir</option>
-            </select>
         </div>
     </nav>
+
+    <!-- News Ticker (Berjalan) -->
+    <div class="news-ticker-container">
+        <div class="ticker-label">INFO AKTIVITAS TERKINI:</div>
+        <marquee class="ticker-text" id="newsTicker">Memuat informasi aktivitas kebun terbaru dari satelit AWS...</marquee>
+    </div>
 
     <!-- Hero Image Area (Landscape) -->
     <header class="hero-image">
@@ -44,80 +51,337 @@
     <!-- Main Content Layout -->
     <div class="main-content">
         
-        <!-- SECTION 1: DASHBOARD SENSOR -->
+        <!-- ============================================== -->
+        <!-- SECTION 1: DASHBOARD SENSOR & CUACA            -->
+        <!-- ============================================== -->
         <div id="dashboard-section" class="tab-content active">
            
             <div class="top-cards">
                 <!-- Orange Accent Card for Temperature -->
-                <div class="card orange-card">
-                    <div class="card-header">SUHU UDARA</div>
+                <div class="card orange-card" id="temp-card">
+                    <div class="card-header">SUHU UDARA AKTUAL</div>
                     <div class="card-value" id="temp-value">-- °C</div>
                     <div class="card-sub" id="latest-log">Status: Menunggu Alat...</div>
                 </div>
 
                 <!-- White Card for Humidity -->
-                <div class="card white-card">
+                <div class="card white-card" id="hum-card">
                     <div class="card-header">KELEMBAPAN AKTUAL</div>
                     <div class="circles-row">
-                        <div class="circle-badge blue-badge">
-                            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 21a6 6 0 006-6c0-3.3-6-10-6-10S6 11.7 6 15a6 6 0 006 6z"></path></svg>
-                        </div>
+                        <div class="circle-badge blue-badge">💦</div>
                         <div class="card-value" id="hum-value">-- %</div>
                     </div>
                 </div>
 
                 <!-- White Card for Light -->
-                <div class="card white-card">
+                <div class="card white-card" id="light-card">
                     <div class="card-header">INTENSITAS CAHAYA</div>
                     <div class="circles-row">
-                        <div class="circle-badge yellow-badge">
-                            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                        </div>
+                        <div class="circle-badge yellow-badge">☀️</div>
                         <div class="card-value" id="light-value">-- lx</div>
                     </div>
                 </div>
             </div>
 
-            <div class="charts-layout">
-                <!-- Gauge / Semi Circle left side -->
-                <div class="card white-card side-chart">
-                    <div class="card-header">INDEKS PANAS (GAUGE)</div>
-                    <div class="gauge-container">
-                        <canvas id="gaugeChart"></canvas>
-                        <div class="gauge-label" id="gauge-label">--</div>
+            <!-- PANEL KENDALI ALAT / ACTUATOR JARAK JAUH -->
+            <div class="card white-card mb-30 control-panel" style="background: rgba(245, 158, 11, 0.05); border: 2px dashed #f59e0b;">
+                <div class="card-header" style="color: var(--text-dark);">🕹️ PANEL KENDALI PERANGKAT JARAK JAUH (REMOTE ACTUATOR)</div>
+                <div class="relays-grid">
+                    <div class="relay-box">
+                        <div class="relay-info">
+                            <span class="relay-icon">🚰</span>
+                            <div>
+                                <h3 style="font-weight: 800; font-size: 16px;">Pompa Irigasi Kebun</h3>
+                                <p style="font-size: 13px; color: var(--text-gray);">On/Off Penyiraman Otomatis Lahan Toba</p>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="relayPompa" onchange="toggleDevice('pompa', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    
+                    <div class="relay-box">
+                        <div class="relay-info">
+                            <span class="relay-icon">💡</span>
+                            <div>
+                                <h3 style="font-weight: 800; font-size: 16px;">Lampu Pemanas GH</h3>
+                                <p style="font-size: 13px; color: var(--text-gray);">Sakelar Utama Lampu UV Greenhouse 1000W</p>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="relayLampu" onchange="toggleDevice('lampu', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PRAKIRAAN CUACA TOBA (7 HARI KEDEPAN) -->
+            <div class="weather-section mb-30">
+                <div class="card white-card">
+                    <div class="card-header">🌦️ PRAKIRAAN CUACA DATARAN TINGGI TOBA (7 HARI KEDEPAN)</div>
+                    <div class="weather-scroll" id="weatherContainer">
+                        <div class="empty-msg">Menganalisis Satelit Open-Meteo...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GRAFIK TERPISAH VERTIKAL vs AKTIVITAS TERBARU (Layout Grid) -->
+            <div class="dashboard-split-layout">
+                <!-- CHART KIRI -->
+                <div class="card white-card chart-column">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                        <div class="card-header" style="margin-bottom: 0;">📊 GRAFIK HISTORIS SENSOR ESP32</div>
+                        <select id="timeRange" class="time-select" onchange="loadHistoricalData()">
+                            <option value="1h">1 Jam Terakhir</option>
+                            <option value="3h">3 Jam Terakhir</option>
+                            <option value="24h">24 Jam Terakhir</option>
+                            <option value="3d">3 Hari Terakhir</option>
+                            <option value="7d">1 Minggu Terakhir</option>
+                        </select>
+                    </div>
+                    <!-- Vertically Stacked Charts -->
+                    <div class="vertical-charts">
+                        <div class="line-container mb-30"><canvas id="tempChart"></canvas></div>
+                        <div class="line-container mb-30"><canvas id="humChart"></canvas></div>
+                        <div class="line-container"><canvas id="lightChart"></canvas></div>
                     </div>
                 </div>
 
-                <!-- Main Line Chart Center (Combined 3 lines) -->
-                <div class="card white-card main-chart">
-                    <div class="card-header">GRAFIK HISTORIS GABUNGAN</div>
-                    <div class="line-container">
-                        <canvas id="mainChart"></canvas>
+                <!-- AKTIVITAS KANAN (Top 3) -->
+                <div class="card white-card activity-column">
+                    <div class="card-header">📝 3 AKTIVITAS TERBARU KEBUN</div>
+                    <div id="dashboardActivityContainer" class="dashboard-activity-list">
+                        <div class="empty-msg">Memuat data terbaru...</div>
+                    </div>
+                    <button class="btn btn-outline mt-15" onclick="document.querySelector('.nav-links li:nth-child(2)').click()" style="width: 100%; border-radius: 12px; padding: 12px;">Lihat Semua Aktivitas &rarr;</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ============================================== -->
+        <!-- SECTION 2: AKTIVITAS & PANEL ADMIN             -->
+        <!-- ============================================== -->
+        <div id="aktivitas-section" class="tab-content" style="display: none;">
+            <div class="jurnal-layout">
+                
+                <!-- Form Tulis Aktivitas (Dikunci dengan Auth Sederhana) -->
+                <div class="admin-panel j-form-wrapper">
+                    <div id="loginOverlay" class="login-overlay">
+                        <h3>🔐 Kunci Panel Admin</h3>
+                        <p style="font-size: 14px; margin-bottom: 20px; color: var(--text-gray);">Hanya Administrator kebun yang dapat memasukkan catatan aktivitas resmi.</p>
+                        <input type="password" id="adminPassword" placeholder="Masukkan Password Admin" class="admin-input" />
+                        <button class="btn" onclick="unlockAdmin()" style="width: 100%; padding: 12px;">Buka Panel</button>
+                    </div>
+
+                    <form id="postForm" class="jurnal-form" style="display: none; box-shadow: none; padding: 0;">
+                        <h3>👨‍🌾 Input Aktivitas Harian</h3>
+                        
+                        <input type="text" id="postJudul" placeholder="Judul (Contoh: Penyemprotan Hama Padi)" required class="admin-input-text" />
+                        <textarea id="postDesc" placeholder="Deskripsi lengkap aktivitas yang dilakukan hari ini..." required></textarea>
+                        
+                        <label class="custom-file-upload">
+                            <input type="file" id="postImage" accept="image/*" />
+                            📷 Unggah Foto Aktivitas (Opsional)
+                        </label>
+                        
+                        <button type="submit" class="btn" id="submitBtn">Simpan secara Permanen</button>
+                    </form>
+                </div>
+
+                <!-- Feed Aktivitas (List Seluruhnya) -->
+                <div class="feed" id="feedContainer">
+                    <div class="empty-msg">Memuat seluruh log aktivitas AWS...</div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- ============================================== -->
+        <!-- SECTION 3: ULASAN KOMODITAS TOBA               -->
+        <!-- ============================================== -->
+        <div id="komoditas-section" class="tab-content" style="display: none;">
+            <div class="komoditas-grid">
+                <!-- Bawang Merah -->
+                <div class="card white-card crop-card">
+                    <div class="crop-img-header" style="background-image: url('/ai_b_merah.png');"></div>
+                    <div class="crop-info">
+                        <h2>Bawang Merah</h2>
+                        <span class="tag tag-red">Iklim Sejuk (Toba)</span>
+                        <p class="crop-desc">Komoditas bernilai ekonomi tinggi yang sangat rentan terhadap penyakit jamur pada kelembaban ekstrem.</p>
+                        
+                        <div class="agri-specs">
+                            <div class="spec-item">🌡️ <b>Suhu:</b> 15 - 22°C</div>
+                            <div class="spec-item">⛰️ <b>MDPL:</b> 800 - 1.500 mdpl</div>
+                            <div class="spec-item">🌧️ <b>Hujan:</b> 300 - 2.500 mm/thn</div>
+                            <div class="spec-item">☀️ <b>Sinar:</b> Cahaya penuh >70%</div>
+                        </div>
+
+                        <div class="agri-care">
+                            <h4>🌱 Penanaman & Perawatan</h4>
+                            <ul>
+                                <li><b>Tanam:</b> Jarak tanam 15x20 cm. Gunakan umbi bibit seragam bebas penyakit.</li>
+                                <li><b>Rawat:</b> Siram teratur. Pastikan drainase air memadai agar umbi tidak busuk. Jaga kelembaban &lt; 80%. Waspadai hama ulat grayak.</li>
+                                <li><b>Panen:</b> Umur 65-75 hari saat batang daun mulai menguning, lemas, dan rebah.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bawang Putih -->
+                <div class="card white-card crop-card">
+                    <div class="crop-img-header" style="background-image: url('/ai_b_putih.png');"></div>
+                    <div class="crop-info">
+                        <h2>Bawang Putih</h2>
+                        <span class="tag tag-yellow">Dataran Tinggi</span>
+                        <p class="crop-desc">Komoditas bumbu masakan andalan yang memerlukan vernalisasi (suhu sangat dingin) agar umbi ganda terbentuk sempurna.</p>
+
+                        <div class="agri-specs">
+                            <div class="spec-item">🌡️ <b>Suhu:</b> 15 - 20°C</div>
+                            <div class="spec-item">⛰️ <b>MDPL:</b> > 1.000 mdpl (Syarat)</div>
+                            <div class="spec-item">🌧️ <b>Hujan:</b> 110 - 200 mm/bulan</div>
+                            <div class="spec-item">☀️ <b>Sinar:</b> Membutuhkan 100% full</div>
+                        </div>
+
+                        <div class="agri-care">
+                            <h4>🌱 Penanaman & Perawatan</h4>
+                            <ul>
+                                <li><b>Tanam:</b> Tanam siung seragam berkualitas dengan kedalaman tanam 3-4 cm.</li>
+                                <li><b>Rawat:</b> Penyiangan gulma sangat penting di umur 1 bulan pertama. Jangan sampai kekeringan saat proses pembentukan umbi ganda.</li>
+                                <li><b>Panen:</b> Sekitar umur 90 - 120 hari saat daun batang separuh mulai mencoklat.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kentang -->
+                <div class="card white-card crop-card">
+                    <div class="crop-img-header" style="background-image: url('https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&q=80');"></div>
+                    <div class="crop-info">
+                        <h2>Kentang (Granola)</h2>
+                        <span class="tag tag-blue">Sayuran Primadona</span>
+                        <p class="crop-desc">Tanaman umbi penyokong ketahanan pangan Toba, syarat mutlaknya penanaman pada struktur tanah yang gembur/porus.</p>
+
+                        <div class="agri-specs">
+                            <div class="spec-item">🌡️ <b>Suhu:</b> 15 - 20°C</div>
+                            <div class="spec-item">⛰️ <b>MDPL:</b> 1.000 - 2.000 mdpl</div>
+                            <div class="spec-item">🌧️ <b>Hujan:</b> 1.000 - 1.500 mm/thn</div>
+                            <div class="spec-item">☀️ <b>Sinar:</b> Sensitif durasi 12-14 jam</div>
+                        </div>
+
+                        <div class="agri-care">
+                            <h4>🌱 Penanaman & Perawatan</h4>
+                            <ul>
+                                <li><b>Tanam:</b> Benih umbi bibit (bersertifikat) yang sudah tumbuh tunas ±2 cm. Wajib sistem bedengan.</li>
+                                <li><b>Rawat:</b> Pembubunan (menaikkan tanah ke pangkal batang) rutin menjaga agar umbi berkembang optimal tidak terpapar sinar UV langsung.</li>
+                                <li><b>Panen:</b> Umur 100-110 hari, ketika mahkota daun & batang mengering habis.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Jahe -->
+                <div class="card white-card crop-card">
+                    <div class="crop-img-header" style="background-image: url('/ai_jahe.png');"></div>
+                    <div class="crop-info">
+                        <h2>Jahe Merah</h2>
+                        <span class="tag tag-green">Rempah Ekspor</span>
+                        <p class="crop-desc">Tanaman rimpang tahan banting yang bernilai luar biasa dalam industri jamu maupun ekstraksi minyak murni.</p>
+
+                        <div class="agri-specs">
+                            <div class="spec-item">🌡️ <b>Suhu:</b> 20 - 30°C</div>
+                            <div class="spec-item">⛰️ <b>MDPL:</b> 0 - 1.500 mdpl</div>
+                            <div class="spec-item">🌧️ <b>Hujan:</b> 2.500 - 4.000 mm/thn</div>
+                            <div class="spec-item">☀️ <b>Sinar:</b> Toleran naungan parsial</div>
+                        </div>
+
+                        <div class="agri-care">
+                            <h4>🌱 Penanaman & Perawatan</h4>
+                            <ul>
+                                <li><b>Tanam:</b> Rimpang bertunas diletakkan pada kedalaman 5 - 7.5 cm. Sensitif terhadap area yang minim resapan air (menggenang).</li>
+                                <li><b>Rawat:</b> Sangat minim perawatan. Cukup waspadai serangan lalat rimpang dan bakteri layu jika jarak tanam terlalu rapat sesak.</li>
+                                <li><b>Panen:</b> Bergantung target bobot, lazimnya dibongkar total umur 10 - 12 bulan.</li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- SECTION 2: JURNAL PERTANIAN -->
-        <div id="jurnal-section" class="tab-content" style="display: none;">
-            <div class="jurnal-layout">
-                <!-- Form Tulis Jurnal -->
-                <form id="postForm" class="jurnal-form">
-                    <h3>Bagikan Update Kebun</h3>
-                    <textarea id="postDesc" placeholder="Ketik aktivitas pertanian Anda hari ini..." required></textarea>
-                    
-                    <label class="custom-file-upload">
-                        <input type="file" id="postImage" accept="image/*" />
-                        📷 Unggah Foto Area
-                    </label>
-                    
-                    <button type="submit" class="btn" id="submitBtn">Kirim Publikasi</button>
-                </form>
 
-                <!-- Feed Jurnal (List) -->
-                <div class="feed" id="feedContainer">
-                    <div class="empty-msg">Memuat jurnal...</div>
+        <!-- ============================================== -->
+        <!-- SECTION 4: HARGA PASAR SUMUT & KALKULATOR      -->
+        <!-- ============================================== -->
+        <div id="harga-section" class="tab-content" style="display: none;">
+            
+            <!-- KALKULATOR CUAN (AGRI-ECON) -->
+            <div class="card white-card mb-30" style="background: var(--bg-main); border: 2px dashed #dcd6ce;">
+                <div class="card-header" style="color: var(--text-dark);">🧮 KALKULATOR ESTIMASI PANEN LOKAL (AGRI-ECONOMICS)</div>
+                <div class="calc-grid">
+                    <div>
+                        <b style="display:block; margin-bottom: 8px; font-size:14px;">Pilih Komoditas Target</b>
+                        <select id="calcKomoditas" class="admin-input" onchange="calculateCuan()">
+                            <option value="0">Memuat Bursa Pasar...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <b style="display:block; margin-bottom: 8px; font-size:14px;">Estimasi Panen Kebun (Ton)</b>
+                        <input type="number" id="calcTonase" class="admin-input" value="1.5" min="0.1" step="0.1" oninput="calculateCuan()">
+                    </div>
+                    <div>
+                        <b style="display:block; margin-bottom: 8px; font-size:14px;">Modal Penanaman (Rp)</b>
+                        <input type="number" id="calcModal" class="admin-input" value="15000000" oninput="calculateCuan()">
+                    </div>
                 </div>
+                
+                <div class="calc-result mt-15" style="display: flex; gap: 20px;">
+                    <div class="res-box" style="flex:1; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: center;">
+                        <span style="font-size: 13px; color: var(--text-gray); font-weight: 800; text-transform:uppercase;">Estimasi Pendapatan Kotor</span>
+                        <div id="resKotor" style="font-size: 24px; font-weight: 800; color: var(--text-dark); margin-top:5px;">Rp 37.500.000</div>
+                    </div>
+                    <div class="res-box" style="flex:1; background: var(--orange-gradient); padding: 20px; border-radius: 12px; color: white; box-shadow: 0 8px 25px rgba(234, 88, 12, 0.4); text-align: center;">
+                        <span style="font-size: 13px; font-weight: 800; text-transform:uppercase; opacity:0.9;">Est Laba Bersih (Net Profit)</span>
+                        <div id="resBersih" style="font-size: 28px; font-weight: 800; margin-top:5px;">Rp 22.500.000</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABEL HARGA MOCK -->
+            <div class="card white-card">
+                <div class="card-header" style="margin-bottom: 25px;">TABEL INFO HARGA KOMODITAS EKS PASAR (SUMATERA UTARA)</div>
+                <div class="table-responsive">
+                    <table class="market-table">
+                        <thead>
+                            <tr>
+                                <th>Komoditas</th>
+                                <th>Pasar Raya Kabanjahe</th>
+                                <th>Pasar Berastagi</th>
+                                <th>Pajak Horas P. Siantar</th>
+                                <th>Pasar Pangururan (Samosir)</th>
+                                <th>Trend</th>
+                            </tr>
+                        </thead>
+                        <tbody id="marketTableBody">
+                            <tr><td colspan="6" style="text-align:center;">📡 Sedang Menarik Bursa Harga Pasar via Scraper Skenario 2...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-sub" style="margin-top: 20px;">* Data harga merupakan estimasi rata-rata harian yang dihimpun dari pergerakan pasar.</div>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- ACTIVITY DETAIL MODAL (POP UP)                 -->
+        <!-- ============================================== -->
+        <div id="activityModal" class="modal-overlay" style="display: none;">
+            <div class="modal-content">
+                <span class="close-modal" onclick="closeActivityModal()">&times;</span>
+                <div class="modal-date" id="modal-date">📅 25 Oct 2026</div>
+                <h2 class="modal-title" id="modal-title">Judul Aktivitas</h2>
+                <img class="modal-img" id="modal-img" src="" style="display: none;" onerror="this.src='/activity_placeholder.png'"/>
+                <div class="modal-desc" id="modal-desc">Deskripsi detail panjang...</div>
             </div>
         </div>
 

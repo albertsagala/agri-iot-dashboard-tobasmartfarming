@@ -8,15 +8,17 @@
 const char* ssid = "Raleigh";
 const char* password = "88FONTANA88";
 
-// Gunakan Cloud MQTT Broker Publik (Tanpa perlu atur Windows Firewall!)
+// Gunakan Cloud MQTT Broker Publik
 const char* mqtt_server = "broker.hivemq.com"; 
 const int mqtt_port = 1883;
 
-// Pin Definitions
-#define DHTPIN   21
-#define DHTTYPE  DHT22
-#define SDA_PIN  18
-#define SCL_PIN  19
+// ======= PIN DEFINITIONS =======
+#define DHTPIN       21     // Sensor Suhu & Kelembapan
+#define DHTTYPE      DHT22 
+#define SDA_PIN      18     // Sensor Cahaya (I2C)
+#define SCL_PIN      19    
+#define RELAY_POMPA  22     // Modul Relay Channel 1 (Pompa Irigasi)
+#define RELAY_LAMPU  23     // Modul Relay Channel 2 (Lampu Pemanas)
 
 // Global Objects
 WiFiClient espClient;
@@ -26,9 +28,7 @@ BH1750 lightMeter;
 
 long lastMsg = 0;
 String clientId = "ESP32_IoT_Node_" + String(random(0xffff), HEX);
-
-// Prefix Unik agar tidak bertabrakan dengan pengguna HiveMQ lain
-String prefix = "antigrafity_iot_dashboard_123/";
+String prefix = "antigrafity_iot_dashboard_123/"; // Pastikan sama dengan Node.js
 
 void setup_wifi() {
   delay(10);
@@ -36,31 +36,43 @@ void setup_wifi() {
   Serial.print("Connecting to ");
   Serial.println(ssid);
   WiFi.begin(ssid, password);
-
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
   }
-
   Serial.println("\nWiFi connected");
-  Serial.print("IP address: ");
-  Serial.println(WiFi.localIP());
+}
+
+// ==== CALLBACK fungsi untuk menangkap perintah dari Dashboard ====
+void callback(char* topic, byte* payload, unsigned int length) {
+  String incomingTopic = String(topic);
+  String msg;
+  for (int i = 0; i < length; i++) { msg += (char)payload[i]; }
+  
+  Serial.println("Perintah Masuk dari Dashboard: " + incomingTopic + " -> " + msg);
+
+  if (incomingTopic == prefix + "control/pompa") {
+    digitalWrite(RELAY_POMPA, msg == "ON" ? HIGH : LOW); // Sesuaikan Active-Low/High relay Anda
+  }
+  else if (incomingTopic == prefix + "control/lampu") {
+    digitalWrite(RELAY_LAMPU, msg == "ON" ? HIGH : LOW);
+  }
 }
 
 void reconnect() {
   while (!client.connected()) {
-    Serial.print("Attempting MQTT connection to HiveMQ Cloud...");
-    
-    // Sambungkan dengan LWT (Last Will and Testament) "offline"
+    Serial.print("Attempting MQTT connection...");
     String lwtTopic = prefix + "device/status";
     if (client.connect(clientId.c_str(), "", "", lwtTopic.c_str(), 0, true, "offline")) {
       Serial.println("connected!");
-      // Kirim status "online" saat berhasil tersambung
       client.publish(lwtTopic.c_str(), "online", true);
+      
+      // Langganan (Subscribe) ke Topik Kendali Alat (Relay)
+      String subControl = prefix + "control/#";
+      client.subscribe(subControl.c_str());
     } else {
       Serial.print("failed, rc=");
       Serial.print(client.state());
-      Serial.println(" try again in 5 seconds");
       delay(5000);
     }
   }
@@ -69,18 +81,22 @@ void reconnect() {
 void setup() {
   Serial.begin(115200);
   
-  dht.begin();
+  // Konfigurasi Pin Relay
+  pinMode(RELAY_POMPA, OUTPUT);
+  pinMode(RELAY_LAMPU, OUTPUT);
+  digitalWrite(RELAY_POMPA, LOW); // Matikan saat baru menyala
+  digitalWrite(RELAY_LAMPU, LOW);
   
+  dht.begin();
   Wire.begin(SDA_PIN, SCL_PIN);
   if (lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE)) {
     Serial.println(F("BH1750 Advanced begin"));
-  } else {
-    Serial.println(F("Error initialising BH1750"));
   }
-
+  
   setup_wifi();
   
   client.setServer(mqtt_server, mqtt_port);
+  client.setCallback(callback); // Aktifkan pendengar IoT
 }
 
 void loop() {
@@ -90,31 +106,19 @@ void loop() {
   client.loop();
 
   long now = millis();
-  if (now - lastMsg > 2000) {
+  if (now - lastMsg > 2000) { // Kirim data Sensor setiap 2 Detik
     lastMsg = now;
     
     float hum = dht.readHumidity();
     float temp = dht.readTemperature();
     float lux = lightMeter.readLightLevel();
 
-    if (isnan(hum) || isnan(temp)) {
-      Serial.println("Failed to read from DHT sensor!");
-    } else {
-      char tempString[8];
-      char humString[8];
-      char luxString[8];
+    if (!isnan(hum) && !isnan(temp)) {
+      char tempString[8], humString[8], luxString[8];
       dtostrf(temp, 1, 2, tempString);
       dtostrf(hum, 1, 2, humString);
       dtostrf(lux, 1, 1, luxString);
       
-      Serial.print("Pub: Temp: ");
-      Serial.print(tempString);
-      Serial.print(" | Hum: ");
-      Serial.print(humString);
-      Serial.print(" | Light: ");
-      Serial.println(luxString);
-      
-      // Publish menggunakan awalan prefix
       String tTemp = prefix + "sensor/temperature";
       String tHum = prefix + "sensor/humidity";
       String tLight = prefix + "sensor/light";
